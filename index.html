@@ -3,8 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon.png"><meta name="theme-color" content="#484545">
 <title>Restaurant purchase register</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#484545">
 <meta name="claude:search" content="A restaurant purchase register for recording daily supplier bills. Enter purchases, view vendor-wise and item-wise daily summaries, and maintain vendor and stock masters.">
 <link href="https://fonts.googleapis.com/css2?family=Josefin+Sans:wght@400;600;700&family=Figtree:wght@400;600;700&display=swap" rel="stylesheet">
 <style>
@@ -76,8 +79,9 @@ function seed(){
  const bill=(date,v,no,l)=>({date,vendor:'v'+v,no,gst:0,lines:l.map(([n,q,r])=>({item:id(n),qty:q,rate:r}))});
  return{items,vendors,bills:[bill('2026-12-15',0,'DG-101',[['Rice',25,2.4],['Dal',10,3.2]]),bill('2026-12-15',2,'FM-55',[['Onion',20,1.6],['Tomato',10,2.5]]),bill('2026-12-16',1,'DY-210',[['Milk',20,2.8],['Paneer',5,12]]),bill('2026-12-16',2,'FM-58',[['Onion',10,1.7],['Potato',15,1.5]]),bill('2026-12-16',3,'MS-77',[['Mutton',8,18],['Prawn',4,16]])]};
 }
-const PB_URL=location.hostname.endsWith('github.io')?'https://urbanroti.synology.me:8443':'';
-const API=PB_URL+'/api/collections/';let D={items:[],vendors:[],bills:[]},token='',snap=new Map(),queue=Promise.resolve();
+// Change NAS if your address or port changes. Never put passwords or keys in this file.
+const NAS='https://urbanroti.synology.me:8443';
+const API=(location.hostname.endsWith('.github.io')?NAS:'')+'/api/collections/';let D={items:[],vendors:[],bills:[]},token='',snap=new Map(),queue=Promise.resolve();
 try{token=localStorage.getItem('pbtoken')||''}catch(e){}
 const setToken=t=>{token=t;try{localStorage.setItem('pbtoken',t)}catch(e){}};
 async function api(path,method='GET',body){

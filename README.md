@@ -1,20 +1,15 @@
 # Urban Roti Purchase Register
 
-Daily supplier purchases, vendor and stock masters, and purchase summaries.
-Data is stored in PocketBase, not in this repository.
+Daily supplier purchases, summaries, vendor and stock masters. Data is stored in PocketBase on the NAS, not in this repository.
 
-## Files
-- `index.html` – the app
-- `manifest.json`, `icon.png` – home screen icon
-
-## Publish with GitHub Pages
+## Publish
 1. Upload all files to the root of the repository.
-2. Settings > Pages > Source: Deploy from a branch > `main` / `(root)` > Save.
-3. Open `https://<username>.github.io/<repository>/`.
+2. Settings > Pages > Deploy from a branch > `main` / `(root)` > Save.
+3. Open `https://YOUR-USERNAME.github.io/REPO-NAME/`.
 
-## Server
-- On `github.io` the app connects to `https://urbanroti.synology.me:8443` (see `PB_URL` in `index.html`).
-- When served from PocketBase's `pb_public`, it uses the same server.
-- PocketBase needs a `purchase_records` collection (`key`: text, unique; `data`: JSON) with all API rules set to `@request.auth.id != ""`.
+## Requirements
+- PocketBase reachable over HTTPS at the address in `NAS` (top of the script in `index.html`).
+- Collection `purchase_records` with all five API rules set to `@request.auth.id != ""`.
+- `users` Create rule locked to superusers.
 
 Never commit passwords, API keys or database backups.
