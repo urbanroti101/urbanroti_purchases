@@ -163,7 +163,7 @@ function draw(msg=''){$('nav').innerHTML=Object.keys(V).map(t=>`<button data-tab
 const val=i=>$(i).value.trim();
 document.addEventListener('change',e=>{if(e.target.dataset.f)return editLine(e.target);const i=e.target.id;if(i==='by'){by=e.target.value;return draw()}if(i==='addcat'&&e.target.value){const c=e.target.value;draft.push({name:'',cat:c,unit:CATS[c][0],qty:0,rate:0});return draw()}if(['date','vendor','no','gst'].includes(i)){head[i]=e.target.value;if(i==='gst')draw()}if(i==='mode')mode=e.target.value;if(i==='month')month=e.target.value;if(i==='from')from=e.target.value;if(i==='to')to=e.target.value;if(i==='day')day=e.target.value;if(['mode','month','from','to','day'].includes(i))draw();if(i==='file'&&e.target.files[0])scan(e.target.files[0])});
 document.addEventListener('input',e=>{if(e.target.dataset.f)editLine(e.target);if(e.target.id==='no')head.no=e.target.value});
-document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const{tab:t,act,del:d,edit:ed}=b.dataset;let msg='';
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.id==='sb')return;const{tab:t,act,del:d,edit:ed}=b.dataset;let msg='';
  if(ed){editing=D.bills[ed];const{lines,...h}=editing;head=h;draft=lines.map(l=>{const x=item(l.item);return{name:x.name,cat:x.cat,unit:x.unit,qty:l.qty,rate:l.rate}});note=newVendor='';draw('Editing bill '+head.no);return scrollTo(0,0)}
  if(b.id==='menu'){const n=$('nav');n.hidden=!n.hidden;b.setAttribute('aria-expanded',!n.hidden);return}
   if(act==='eye'){$('sp').checked=!$('sp').checked;$('pw').type=$('sp').checked?'text':'password';return}
