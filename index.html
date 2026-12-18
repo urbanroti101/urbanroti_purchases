@@ -56,6 +56,9 @@ body.auth{--bg:#f7f9f8;--card:#fff;--field:#fff;--ink:#202124;--mute:#5f6368;--l
 .opt{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:26px}.opt .show{margin:0}
 .link{border:0;background:none;padding:4px;color:#c4530f}.link:hover{text-decoration:underline}
 .auth .login .go{height:68px;font-size:19px}.foot{margin-top:40px;text-align:center}.foot .link{color:var(--mute)}
+label>input,label>select{width:100%;min-width:0;max-width:100%;text-overflow:ellipsis}
+.wrapit,td{overflow-wrap:anywhere}.bill{margin-bottom:8px}td button{white-space:nowrap}
+@media (max-width:480px){main{padding:12px}td,th{padding:7px 6px;font-size:13.5px}td button{padding:4px 7px}.logo{max-width:240px}}
 </style>
 </head>
 <body>
@@ -135,7 +138,7 @@ Entry(){return`<div class="box"><div class="row">${field('Date','date','date',he
 <div class="row"><label>Category<select id="addcat"><option value="">Choose category to add a line</option>${opts(Object.keys(CATS).map(k=>[esc(k),k]))}</select></label></div>
 ${draft.length?draft.map(lineCard).join(''):'<p>Add the items on this bill.</p>'}
 <div class="row" style="margin-top:8px"><strong style="flex:1" id="bt">Bill total ${money(total({lines:draft,gst:+head.gst}))}</strong>${editing?'<button data-act="cancel">Cancel edit</button>':''}<button class="go" data-act="bill">${editing?'Update bill':'Save bill'}</button></div></div>
-<h2>Saved bills</h2>${table(['Date','Vendor','Bill','>Total',''],D.bills.map((b,i)=>[b,i]).sort((a,c)=>c[0].date.localeCompare(a[0].date)).map(([b,i])=>`<tr><td>${b.date}</td><td>${esc(vend(b.vendor).name)}</td><td>${esc(b.no)}</td><td class="n">${money(total(b))}</td><td style="white-space:nowrap"><button data-edit="${i}">Edit</button> ${del('bills',i)}</td></tr>`).join(''),'No bills yet.')}
+<h2>Saved bills</h2>${D.bills.length?D.bills.map((b,i)=>[b,i]).sort((a,c)=>c[0].date.localeCompare(a[0].date)).map(([b,i])=>`<div class="box bill"><div class="row" style="margin:0"><strong>${b.date}</strong><strong class="n">${money(total(b))}</strong></div><div class="wrapit">${esc(vend(b.vendor).name)}</div><div class="msg wrapit">${b.no?'Bill '+esc(b.no):'No bill number'}</div><div class="row" style="margin:6px 0 0"><button data-edit="${i}">Edit</button>${del('bills',i)}</div></div>`).join(''):'<p class="box">No bills yet.</p>'}
 <p><button data-act="logout">Sign out</button></p>`},
 'Total purchases'(){const bs=D.bills.filter(b=>mode==='month'?b.date.startsWith(month):b.date>=from&&b.date<=to);
  const net=bs.reduce((s,b)=>s+sub(b),0),all=bs.reduce((s,b)=>s+total(b),0);
