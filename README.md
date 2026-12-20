@@ -16,3 +16,6 @@ Daily supplier purchases, summaries, vendor and stock masters. Data is stored in
 - `users` Create rule locked to superusers.
 
 Never commit passwords, API keys or database backups.
+
+## Common sign-in
+On GitHub Pages this app sends people who are not signed in to the common sign-in page (`PORTAL` at the top of the script in `index.html`). Opened directly from the NAS it keeps its own sign-in page.
