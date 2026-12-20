@@ -87,6 +87,8 @@ th{text-transform:uppercase;letter-spacing:.04em}
 .chips{display:flex;flex-wrap:wrap;gap:6px}.chip{display:flex;flex-direction:row;align-items:center;gap:6px;flex:none;border:1px solid var(--line);border-radius:99px;padding:6px 12px;font-size:13px;color:var(--ink);background:#fff;cursor:pointer}.chip{white-space:nowrap}.chip input{width:auto;flex:none;accent-color:var(--hi)}.chip:has(:checked){background:#F6E3D2;border-color:var(--hi)}
 aside{display:flex;flex-direction:column}aside nav{flex:1}.sf{margin-top:auto;border-top:1px solid #5A3C28;padding-top:12px}.who{font-size:12px;color:#BFAE9B;padding:0 14px 8px;overflow-wrap:anywhere}
 .ttl{display:flex;align-items:center;gap:12px}
+.lnk{display:inline-block;background:var(--pri);color:var(--on);border:1px solid var(--pri);border-radius:6px;padding:8px 14px;font-weight:600;text-decoration:none}.lnk:hover{filter:brightness(1.12)}
+textarea{width:100%;font:inherit;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-height:190px;margin:8px 0}.pbx{width:22px;height:22px;accent-color:var(--pri)}
 </style>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script defer src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -111,14 +113,14 @@ function seed(){
 }
 // Change NAS if your address or port changes. Never put passwords or keys in this file.
 const NAS='https://urbanroti.synology.me:8443';
-const API=(location.hostname.endsWith('.github.io')?NAS:'')+'/api/collections/';let D={items:[],vendors:[],bills:[],cats:[]},token='',snap=new Map(),queue=Promise.resolve();
+const API=(location.hostname.endsWith('.github.io')?NAS:'')+'/api/collections/';let D={items:[],vendors:[],bills:[],cats:[],pays:[]},token='',snap=new Map(),queue=Promise.resolve();
 try{token=localStorage.getItem('pbtoken')||''}catch(e){}
 const setToken=t=>{token=t;try{localStorage.setItem('pbtoken',t)}catch(e){}};
 async function api(path,method='GET',body){
  const r=await fetch(API+path,{method,headers:{'Content-Type':'application/json',...(token&&{Authorization:token})},body:body&&JSON.stringify(body)});
  if(!r.ok)throw{status:r.status};return r.status===204?null:r.json();
 }
-const local=()=>new Map(['items','vendors','bills','cats'].flatMap(k=>D[k].map(x=>[k+':'+x.id,JSON.stringify(x)])));
+const local=()=>new Map(['items','vendors','bills','cats','pays'].flatMap(k=>(D[k]||[]).map(x=>[k+':'+x.id,JSON.stringify(x)])));
 async function push(){
  const now=local(),R='purchase_records/records';
  for(const[key,json]of now){const old=snap.get(key);if(old&&old.json===json)continue;
@@ -126,7 +128,7 @@ async function push(){
  for(const[key,old]of[...snap])if(!now.has(key)){try{await api(R+'/'+old.rid,'DELETE')}catch(e){if(e.status!==404)throw e}snap.delete(key)}
 }
 async function pull(){
- const d={items:[],vendors:[],bills:[],cats:[]},m=new Map();let page=1,pages=1;
+ const d={items:[],vendors:[],bills:[],cats:[],pays:[]},m=new Map();let page=1,pages=1;
  do{const r=await api('purchase_records/records?perPage=500&sort=key&page='+page);pages=r.totalPages;
   r.items.forEach(x=>{const k=x.key.split(':')[0];d[k].push(x.data);m.set(x.key,{rid:x.id,json:JSON.stringify(x.data)})})}while(page++<pages);
  D=d;snap=m;
@@ -144,6 +146,7 @@ async function start(){
 }
 const now=new Date();const today=new Date(now-now.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 let tab='Dashboard',draft=[],head={date:today,vendor:'',no:'',gst:0},from=today.slice(0,8)+'01',to=today,day=today,armed='',mode='month',month=today.slice(0,7),note='',busy=false,newVendor='',editing=null,by='category',vedit='',pending=null;
+let payV='',payD=today,payM='PayNow',payR='',paySel=[],payCh='W',payMode='one',payMsg=null,payNote='',bulkOn=false,bulkMsg={};const CO='Urban Roti',PM=['PayNow','Bank transfer','GIRO','Cheque','Cash'];
 const reset=()=>{draft=[];head={date:today,vendor:'',no:'',gst:0};note=newVendor='';editing=null};
 const gone={name:'(deleted)',cat:'',unit:''};
 const item=i=>D.items.find(x=>x.id===i)||gone,vend=v=>D.vendors.find(x=>x.id===v)||gone;
@@ -163,7 +166,7 @@ function editLine(el){const row=el.closest('[data-row]'),l=draft[row.dataset.row
  row.querySelector('.amt').textContent=money(l.qty*l.rate);$('bt').textContent='Bill total '+money(total({lines:draft,gst:+head.gst}))}
 const dl=(name,blob)=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
 const backup=tag=>dl(`urban-roti-purchases-${tag}-${today}.json`,new Blob([JSON.stringify({app:'ur-purchase',version:1,exported:new Date().toISOString(),data:D},null,1)],{type:'application/json'}));
-function readBackup(f){f.text().then(t=>{try{const j=JSON.parse(t),x=j.data||j;if(!['items','vendors','bills'].every(k=>Array.isArray(x[k])&&x[k].every(r=>r&&typeof r.id==='string'))||!x.bills.every(b=>b.date&&b.vendor&&Array.isArray(b.lines)))throw 0;pending={items:x.items,vendors:x.vendors,bills:x.bills,cats:Array.isArray(x.cats)?x.cats:[]};draw()}catch(e){pending=null;draw('That file isn’t a valid backup.')}})}
+function readBackup(f){f.text().then(t=>{try{const j=JSON.parse(t),x=j.data||j;if(!['items','vendors','bills'].every(k=>Array.isArray(x[k])&&x[k].every(r=>r&&typeof r.id==='string'))||!x.bills.every(b=>b.date&&b.vendor&&Array.isArray(b.lines)))throw 0;pending={items:x.items,vendors:x.vendors,bills:x.bills,cats:Array.isArray(x.cats)?x.cats:[],pays:Array.isArray(x.pays)?x.pays:[]};draw()}catch(e){pending=null;draw('That file isn’t a valid backup.')}})}
 const q2=n=>+(+n).toFixed(2);
 function repData(){const bs=D.bills.filter(b=>mode==='month'?b.date.startsWith(month):b.date>=from&&b.date<=to).sort((a,b)=>a.date.localeCompare(b.date));
  const per=mode==='month'?new Date(month+'-01T00:00').toLocaleDateString('en-SG',{month:'long',year:'numeric'}):from+' to '+to;
@@ -191,8 +194,8 @@ const allCats=()=>[...Object.keys(CATS),...D.cats.map(c=>c.name)];
 const catUnit=c=>CATS[c]?CATS[c][0]:(D.cats.find(x=>x.name===c)||{}).unit||'pc';
 let who='';
 const sfoot=()=>`<div class="sf"><div class="who">${esc(who)}</div><button data-act="logout"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Sign out</button></div>`;
-const I={Backup:'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',Dashboard:'<rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/>',Entry:'<path d="M12 5v14M5 12h14"/>','Vendor summary':'<path d="M4 4h16v16H4zM4 9h16M9 9v11"/>','Item summary':'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',Vendors:'<path d="M3 21h18M5 21V8l7-5 7 5v13"/>',Stock:'<path d="M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/>','Total purchases':'<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>'};
-const NAME={Backup:'Backup & Restore',Entry:'Purchase Entry','Vendor summary':'Daily Register','Item summary':'Item Register',Vendors:'Vendor Master',Stock:'Stock Master','Total purchases':'Reports'};
+const I={Backup:'<ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',Dashboard:'<rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/>',Entry:'<path d="M12 5v14M5 12h14"/>','Vendor summary':'<path d="M4 4h16v16H4zM4 9h16M9 9v11"/>','Item summary':'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>',Vendors:'<path d="M3 21h18M5 21V8l7-5 7 5v13"/>',Stock:'<path d="M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/>','Total purchases':'<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>',Payments:'<rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 12h.01M18 12h.01"/>'};
+const NAME={Backup:'Backup & Restore',Entry:'Purchase Entry','Vendor summary':'Daily Register','Item summary':'Item Register',Vendors:'Vendor Master',Stock:'Stock Master','Total purchases':'Reports',Payments:'Payments'};
 const iso=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
 const ago=n=>{const d=new Date(today+'T00:00');d.setDate(d.getDate()-n);return iso(d)};
 const onDay=d=>D.bills.filter(b=>b.date===d),sumB=a=>a.reduce((s,b)=>s+total(b),0);
@@ -235,8 +238,29 @@ ${draft.length?draft.map(lineCard).join(''):'<p>Add the items on this bill.</p>'
  allCats().forEach(c=>{const l=D.items.filter(i=>i.cat===c&&m[i.id]);if(!l.length)return;const s=l.reduce((s,i)=>s+m[i.id].a,0);g+=s;r+=`<tr class="g"><td>${esc(c)}</td><td></td><td></td><td class="n">${money(s)}</td></tr>`+l.map(i=>`<tr><td>${esc(i.name)}</td><td class="n">${+m[i.id].q.toFixed(3)} ${i.unit}</td><td class="n">${money(m[i.id].a/m[i.id].q)}</td><td class="n">${money(m[i.id].a)}</td></tr>`).join('')});
  if(r)r+=`<tr class="t"><td>Day total</td><td></td><td></td><td class="n">${money(g)}</td></tr>`;
  return`<div class="row">${field('Date','day','date',day)}</div>`+table(['Item','>Qty','>Avg rate','>Amount excl. GST'],r,'No purchases on this date.')},
-'Vendors'(){const e=D.vendors.find(v=>v.id===vedit)||{name:'',contact:'',terms:'',cats:[]};
-return`<div class="box"><div class="row">${field('Vendor name','vn','text',e.name)}${field('Contact','vc','text',e.contact)}${field('Payment terms','vt','text',e.terms)}</div><div class="msg" style="margin-bottom:6px">Categories this vendor supplies. They are filled in automatically on Purchase Entry.</div><div class="chips">${allCats().map(c=>`<label class="chip"><input type="checkbox" value="${esc(c)}"${(e.cats||[]).includes(c)?' checked':''}>${esc(c)}</label>`).join('')}</div><div class="row" style="margin:12px 0 0"><button class="go" data-act="vendor">${vedit?'Update vendor':'Add vendor'}</button>${vedit?'<button data-act="vcancel">Cancel</button>':''}</div></div><h2>Vendor master</h2>`+table(['Name','Categories','Contact',''],D.vendors.map((v,i)=>`<tr><td>${esc(v.name)}<div class="msg">${esc(v.terms||'')}</div></td><td>${esc((v.cats||[]).join(', ')||'Not set')}</td><td>${esc(v.contact)}</td><td style="white-space:nowrap"><button data-vedit="${i}">Edit</button> ${del('vendors',i)}</td></tr>`).join(''),'Add your first vendor.')},
+'Vendors'(){const e=D.vendors.find(v=>v.id===vedit)||{name:'',contact:'',phone:'',email:'',terms:'',cats:[]};
+return`<div class="box"><div class="row">${field('Vendor name','vn','text',e.name)}${field('Contact','vc','text',e.contact)}${field('WhatsApp no.','vp','tel',e.phone||'')}${field('Email','ve','email',e.email||'')}${field('Payment terms','vt','text',e.terms)}</div><div class="msg" style="margin-bottom:6px">Categories this vendor supplies. They are filled in automatically on Purchase Entry.</div><div class="chips">${allCats().map(c=>`<label class="chip"><input type="checkbox" value="${esc(c)}"${(e.cats||[]).includes(c)?' checked':''}>${esc(c)}</label>`).join('')}</div><div class="row" style="margin:12px 0 0"><button class="go" data-act="vendor">${vedit?'Update vendor':'Add vendor'}</button>${vedit?'<button data-act="vcancel">Cancel</button>':''}</div></div><h2>Vendor master</h2>`+table(['Name','Categories','Contact',''],D.vendors.map((v,i)=>`<tr><td>${esc(v.name)}<div class="msg">${esc(v.terms||'')}</div></td><td>${esc((v.cats||[]).join(', ')||'Not set')}</td><td>${esc(v.contact)}<div class="msg">${esc([v.phone,v.email].filter(Boolean).join(' · '))}</div></td><td style="white-space:nowrap"><button data-vedit="${i}">Edit</button> ${del('vendors',i)}</td></tr>`).join(''),'Add your first vendor.')},
+Payments(){
+ const un=D.bills.filter(b=>!b.pay&&D.vendors.some(v=>v.id===b.vendor)),byV=id=>un.filter(b=>b.vendor===id).sort((a,c)=>a.date.localeCompare(c.date));
+ const out=D.vendors.map(v=>[v,byV(v.id)]).filter(r=>r[1].length);
+ let or=out.map(([v,l])=>`<tr><td>${esc(v.name)}</td><td class="n">${l.length}</td><td class="n">${money(sumB(l))}</td></tr>`).join('');
+ if(or)or+=`<tr class="t"><td>Total</td><td class="n">${un.length}</td><td class="n">${money(sumB(un))}</td></tr>`;
+ const bt=l=>table(['','Date','Bill','>Amount'],l.map(b=>`<tr><td><input type="checkbox" class="pbx" data-pb="${b.id}" aria-label="Pay bill ${esc(b.no||b.date)}"${paySel.includes(b.id)?' checked':''}></td><td>${b.date}</td><td>${esc(b.no||'—')}</td><td class="n">${money(total(b))}</td></tr>`).join(''),'No unpaid bills.');
+ const ch=payCh==='W'?'WhatsApp':'Email';
+ const ctl=`<div class="row">${field('Payment date','pd','date',payD)}<label>Method<select id="pm">${opts(PM.map(m=>[m,m]),payM)}</select></label>${field('Reference (optional)','pr','text',payR)}<label>Send via<select id="pch">${opts([['W','WhatsApp'],['E','Email']],payCh)}</select></label></div>`;
+ const mode=`<div class="row"><button class="${payMode==='one'?'go':''}" data-act="pone">One vendor</button><button class="${payMode==='bulk'?'go':''}" data-act="pbulk">Bulk, all vendors</button></div>`;
+ let body='';
+ if(payMode==='one'){
+  const v=D.vendors.find(x=>x.id===payV),rows=payRows(payV,paySel),text=payMsg===null?payText(v,rows,payD,payM,payR):payMsg;
+  body=`<div class="box"><label>Vendor<select id="pv"><option value="">Choose vendor</option>${opts(D.vendors.map(x=>[x.id,x.name]),payV)}</select></label>`+(v?`<div class="row" style="margin-top:8px">${field('WhatsApp no.','pp','tel',v.phone||'')}${field('Email','pe','email',v.email||'')}<button data-act="pcontact">Save contact</button></div><div class="row"><strong style="flex:1">Unpaid bills</strong><button data-act="pall">Select all</button></div>${bt(byV(v.id))}<div class="row" style="margin-top:10px"><strong>Paying ${money(rows.reduce((s,r)=>s+r.amt,0))}</strong></div><textarea id="pmsg" aria-label="Acknowledgement message">${esc(text)}</textarea><div class="row"><a class="lnk" data-send target="_blank" rel="noopener" href="${esc(payHref(v,text,rows))}">Send via ${ch}</a><button data-act="pshare">Share PDF + message</button><button data-act="ppdf">Download PDF</button><button data-act="ppay">Record only</button></div><p class="msg">Send opens ${ch} with the message ready and marks the ticked bills as paid. Share PDF + message attaches the PDF on a phone.</p>`:'')+`</div>`;
+ }else{
+  body=out.length?out.map(([v,l])=>`<div class="box" style="margin-bottom:10px"><strong>${esc(v.name)}</strong><div class="msg">${esc([v.phone,v.email].filter(Boolean).join(' · ')||'No WhatsApp or email saved. Add it in Vendor Master.')}</div>${bt(l)}</div>`).join('')+`<div class="row"><button data-act="pall">Select all</button><button data-act="pnone">Clear</button><button class="go" data-act="pprep">Prepare messages</button><button data-act="pbrec">Record only</button></div>`:'<p class="box">No unpaid bills.</p>';
+  if(bulkOn){const g=out.map(([v])=>[v,payRows(v.id,paySel)]).filter(r=>r[1].length);
+   body+=g.length?`<h2>Review and send</h2>`+g.map(([v,rows])=>{const text=bulkMsg[v.id]===undefined?payText(v,rows,payD,payM,payR):bulkMsg[v.id];return`<div class="box" style="margin-bottom:10px"><strong>${esc(v.name)}</strong> <span class="msg">${rows.length} bill${rows.length>1?'s':''} · ${money(rows.reduce((s,r)=>s+r.amt,0))}</span><textarea data-bm="${v.id}" aria-label="Message for ${esc(v.name)}">${esc(text)}</textarea><div class="row"><a class="lnk" data-sendv="${v.id}" target="_blank" rel="noopener" href="${esc(payHref(v,text,rows))}">Send via ${ch}</a><button data-shv="${v.id}">Share PDF + message</button><button data-pdfv="${v.id}">Download PDF</button></div></div>`}).join(''):'<p class="box">Tick bills above, then tap Prepare messages.</p>';
+  }
+ }
+ const hist=D.pays.map((p,i)=>[p,i]).sort((a,c)=>c[0].date.localeCompare(a[0].date)||c[0].id.localeCompare(a[0].id)).map(([p,i])=>`<tr><td>${p.date}</td><td>${esc(vend(p.vendor).name)}</td><td>${esc(p.rows.map(r=>r.no).join(', '))}</td><td class="n">${money(p.total)}</td><td style="white-space:nowrap"><button data-ppdf="${i}">PDF</button> ${del('pays',i)}</td></tr>`).join('');
+ return`<h2 style="margin-top:0">Outstanding by vendor</h2>`+table(['Vendor','>Unpaid bills','>Outstanding'],or,'No unpaid bills.')+`<p class="msg">Bills entered before Payments was added show as unpaid. Tick them and tap Record only to clear them.</p><h2>Record payment</h2>`+mode+ctl+body+`<h2>Payment history</h2>`+table(['Date','Vendor','Bills','>Amount',''],hist,'No payments recorded yet.')},
 Backup(){return`<div class="two"><div class="box"><h2 style="margin-top:0">Backup</h2><p class="msg">Downloads every vendor, stock item and bill as one file. Keep copies somewhere safe, away from the NAS.</p><button class="go" data-act="backup">Download backup</button></div><div class="box"><h2 style="margin-top:0">Restore</h2><p class="msg">Replaces everything saved now with the contents of a backup file. A copy of the current data is downloaded first.</p><input type="file" id="rfile" accept=".json,application/json">${pending?`<p><strong>${pending.bills.length} bills, ${pending.vendors.length} vendors and ${pending.items.length} items</strong> will replace the current ${D.bills.length} bills, ${D.vendors.length} vendors and ${D.items.length} items.</p><button class="go" data-act="restore">Confirm restore</button> <button data-act="rcancel">Cancel</button>`:''}</div></div>`},
 'Stock'(){return`<div class="box row">${field('Item name','sn','text','')}<label>Category<select id="sc">${opts(allCats().map(c=>[esc(c),c]))}</select></label><label>Unit<select id="su">${opts(['kg','L','pc','pkt','btl','ctn','tray','keg','cyl','ream'].map(u=>[u,u]))}</select></label><button class="go" data-act="stock">Add item</button></div><h2>Categories</h2><div class="box"><div class="row">${field('New category','cn','text','')}<label>Default unit<select id="cu">${opts(UNITS.map(u=>[u,u]))}</select></label><button class="go" data-act="newcat">Add category</button></div>${D.cats.length?table(['Your categories','Default unit','Items',''],D.cats.map((c,i)=>`<tr><td>${esc(c.name)}</td><td>${c.unit}</td><td class="n">${D.items.filter(x=>x.cat===c.name).length}</td><td>${del('cats',i)}</td></tr>`).join(''),''):'<p class="msg" style="margin:0">Add your own categories here. The 16 standard ones are built in.</p>'}</div><h2>Stock master (${D.items.length} items)</h2>`+table(['Item','Category','Unit',''],D.items.map((s,i)=>[s,i]).sort((a,b)=>allCats().indexOf(a[0].cat)-allCats().indexOf(b[0].cat)).map(([s,i])=>`<tr><td>${esc(s.name)}</td><td>${esc(s.cat||'Not selected')}</td><td>${s.unit}</td><td>${del('items',i)}</td></tr>`).join(''),'Add your first item.')}
 };
@@ -244,8 +268,68 @@ let depth=0;
 function show(t){tab=t;armed='';vedit='';$('nav').hidden=true;$('menu').setAttribute('aria-expanded',false);draw();if(!editing&&!draft.length)queue=queue.then(push).then(pull).then(()=>draw()).catch(fail)}
 addEventListener('popstate',e=>{depth=Math.max(0,depth-1);show((e.state&&e.state.t)||'Dashboard')});
 history.replaceState({t:'Dashboard'},'');
-function draw(msg=''){$('nav').innerHTML=['Dashboard','Entry','Vendor summary','Item summary','Vendors','Stock','Total purchases','Backup','Bill import'].map(t=>`<button data-tab="${t}" class="${t===tab?'on':''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">${I[t]||'<path d="M12 15V3M7 8l5-5 5 5M4 17v4h16v-4"/>'}</svg>${NAME[t]||t[0].toUpperCase()+t.slice(1)}</button>`).join('')+sfoot();$('hact').innerHTML=tab==='Dashboard'?'<button class="go" data-tab="Entry">+ New Purchase</button>':'';$('back').style.display=tab==='Dashboard'?'none':'grid';$('view').innerHTML=V[tab]();$('cur').textContent=NAME[tab]||tab[0].toUpperCase()+tab.slice(1);$('msg').textContent=msg}
+function draw(msg=''){$('nav').innerHTML=['Dashboard','Entry','Vendor summary','Item summary','Vendors','Stock','Total purchases','Payments','Backup','Bill import'].map(t=>`<button data-tab="${t}" class="${t===tab?'on':''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">${I[t]||'<path d="M12 15V3M7 8l5-5 5 5M4 17v4h16v-4"/>'}</svg>${NAME[t]||t[0].toUpperCase()+t.slice(1)}</button>`).join('')+sfoot();$('hact').innerHTML=tab==='Dashboard'?'<button class="go" data-tab="Entry">+ New Purchase</button>':'';$('back').style.display=tab==='Dashboard'?'none':'grid';$('view').innerHTML=V[tab]();$('cur').textContent=NAME[tab]||tab[0].toUpperCase()+tab.slice(1);$('msg').textContent=msg||payNote;payNote=''}
 const val=i=>$(i).value.trim();
+const fd=d=>d?new Date(d+'T00:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'';
+const payRows=(vid,ids)=>D.bills.filter(b=>b.vendor===vid&&!b.pay&&ids.includes(b.id)).sort((a,c)=>a.date.localeCompare(c.date)).map(b=>({id:b.id,no:b.no||'(no bill no.)',date:b.date,amt:total(b)}));
+const sumR=r=>r.reduce((s,x)=>s+x.amt,0);
+function payText(v,rows,date,method,ref){
+ const L=['Dear '+(v?v.name:'Vendor')+',','','This is to acknowledge that payment has been made as follows:','','Payment date: '+fd(date),'Method: '+method];
+ if(ref)L.push('Reference: '+ref);L.push('');
+ rows.forEach(r=>L.push('Bill '+r.no+': '+money(r.amt)));
+ if(rows.length>1)L.push('Total: '+money(sumR(rows)));
+ L.push('','Kindly confirm receipt. Thank you for your service.','','Regards,',CO);return L.join('\n')}
+function payHref(v,text,rows){
+ if(!v)return'#';
+ if(payCh==='W'){let n=(v.phone||'').replace(/\D/g,'');if(n.length===8)n='65'+n;return n?'https://wa.me/'+n+'?text='+encodeURIComponent(text):'#'}
+ return v.email?'mailto:'+v.email+'?subject='+encodeURIComponent('Payment acknowledgement – '+rows.map(r=>r.no).join(', '))+'&body='+encodeURIComponent(text):'#'}
+function mkPay(vid,rows,ch){
+ const id='p'+Date.now()+Math.random().toString(36).slice(2,6);
+ const p={id,date:payD,vendor:vid,method:payM,ref:payR,ch,rows:rows.map(r=>({no:r.no,date:r.date,amt:q2(r.amt)})),total:q2(sumR(rows))};
+ rows.forEach(r=>{const b=D.bills.find(x=>x.id===r.id);if(b)b.pay=id});
+ D.pays.unshift(p);paySel=paySel.filter(i=>!rows.some(r=>r.id===i));payMsg=null;delete bulkMsg[vid];save();return p}
+function payReady(){if(!window.jspdf||!jspdf.jsPDF.API.autoTable){payNote='PDF couldn’t load. Check your internet connection.';return false}return true}
+function payPdfDoc(v,rows,date,method,ref){
+ const d=new jspdf.jsPDF();d.setFontSize(18);d.text('REMITTANCE ADVICE',14,20);d.setFontSize(11);d.text(CO,14,27);d.setFontSize(10);let y=36;
+ [['To',v?v.name:''],['Payment date',fd(date)],['Method',method],['Reference',ref||'-']].forEach(([a,b])=>{d.text(a+':',14,y);d.text(String(b),44,y);y+=6});
+ d.autoTable({startY:y+4,head:[['Bill no.','Bill date','Amount']],body:rows.map(r=>[r.no,fd(r.date),money(r.amt)]),foot:[['Total paid','',money(sumR(rows))]],headStyles:{fillColor:[47,27,15]},footStyles:{fillColor:[240,230,214],textColor:[43,26,16]},styles:{fontSize:10},columnStyles:{2:{halign:'right'}}});
+ d.setFontSize(9);d.setTextColor(120);d.text('This is a computer-generated remittance advice. Please confirm receipt.',14,285);return d}
+const payFile=(v,date)=>'Remittance-'+(v?v.name:'vendor').replace(/\W+/g,'-')+'-'+date+'.pdf';
+function payPdfSave(v,rows,date,method,ref){if(!payReady())return;payPdfDoc(v,rows,date,method,ref).save(payFile(v,date));payNote='PDF downloaded. Attach it in WhatsApp or email.'}
+async function payShare(v,rows,date,method,ref,text,done){
+ if(!payReady())return;const d=payPdfDoc(v,rows,date,method,ref),f=new File([d.output('blob')],payFile(v,date),{type:'application/pdf'});
+ if(navigator.canShare&&navigator.canShare({files:[f]})){try{await navigator.share({files:[f],text,title:'Payment acknowledgement'});done()}catch(e){}}
+ else{d.save(payFile(v,date));$('msg').textContent='PDF downloaded. Sharing a file isn’t available here, so use the Send button for the message.'}}
+const pv=id=>D.vendors.find(x=>x.id===id);
+document.addEventListener('change',e=>{const t=e.target;
+ if(t.dataset.pb!==undefined){const k=paySel.indexOf(t.dataset.pb);if(t.checked&&k<0)paySel.push(t.dataset.pb);if(!t.checked&&k>=0)paySel.splice(k,1);payMsg=null;bulkMsg={};return draw()}
+ const m={pv:()=>{payV=t.value;paySel=[]},pd:()=>payD=t.value,pm:()=>payM=t.value,pr:()=>payR=t.value,pch:()=>payCh=t.value}[t.id];
+ if(m){m();payMsg=null;bulkMsg={};draw()}});
+document.addEventListener('input',e=>{const t=e.target;
+ if(t.id==='pmsg'){payMsg=t.value;const a=document.querySelector('a[data-send]');if(a)a.href=payHref(pv(payV),t.value,payRows(payV,paySel))}
+ if(t.dataset.bm){bulkMsg[t.dataset.bm]=t.value;const a=document.querySelector('a[data-sendv="'+t.dataset.bm+'"]');if(a)a.href=payHref(pv(t.dataset.bm),t.value,payRows(t.dataset.bm,paySel))}});
+document.addEventListener('click',e=>{
+ const A=e.target.closest('a[data-send],a[data-sendv]');
+ if(A){const vid=A.dataset.sendv||payV,rows=payRows(vid,paySel);
+  if(A.getAttribute('href')==='#'){e.preventDefault();return $('msg').textContent=payCh==='W'?'Add a WhatsApp number for this vendor first (Vendor Master).':'Add an email address for this vendor first (Vendor Master).'}
+  if(!rows.length){e.preventDefault();return $('msg').textContent='Tick at least one unpaid bill.'}
+  mkPay(vid,rows,payCh);setTimeout(()=>draw('Payment recorded and bills marked as paid.'),400);return}
+ const b=e.target.closest('button');if(!b||b.id==='sb')return;const{act,ppdf,shv,pdfv}=b.dataset;
+ if(ppdf!==undefined){const p=D.pays[ppdf];if(p){const rr=p.rows.map(r=>({...r}));payPdfSave(pv(p.vendor),rr,p.date,p.method,p.ref)}return}
+ const one=vid=>[pv(vid),payRows(vid,paySel)];
+ if(shv||pdfv){const vid=shv||pdfv,[v,rows]=one(vid);if(!rows.length){payNote='Tick at least one unpaid bill.';return}
+  const text=bulkMsg[vid]===undefined?payText(v,rows,payD,payM,payR):bulkMsg[vid];
+  if(pdfv)payPdfSave(v,rows,payD,payM,payR);else payShare(v,rows,payD,payM,payR,text,()=>{mkPay(vid,rows,'share');draw('Payment recorded and bills marked as paid.')});return}
+ if(act==='pone'||act==='pbulk'){payMode=act==='pone'?'one':'bulk';payMsg=null}
+ if(act==='pall'){const ids=D.bills.filter(x=>!x.pay&&(payMode==='bulk'?D.vendors.some(v=>v.id===x.vendor):x.vendor===payV)).map(x=>x.id);paySel=[...new Set([...paySel,...ids])];payMsg=null;bulkMsg={}}
+ if(act==='pnone'){paySel=[];bulkMsg={}}
+ if(act==='pcontact'){const v=pv(payV);if(v){v.phone=val('pp');v.email=val('pe');payNote='Contact saved.'}}
+ if(act==='pprep'){if(!paySel.length)payNote='Tick at least one unpaid bill.';else{bulkOn=true;bulkMsg={}}}
+ if(act==='ppay'){const rows=payRows(payV,paySel);if(rows.length){mkPay(payV,rows,'');payNote='Payment recorded and bills marked as paid.'}else payNote='Tick at least one unpaid bill.'}
+ if(act==='pbrec'){let n=0;D.vendors.forEach(v=>{const rows=payRows(v.id,paySel);if(rows.length){mkPay(v.id,rows,'');n++}});payNote=n?n+' payment'+(n>1?'s':'')+' recorded.':'Tick at least one unpaid bill.'}
+ if(act==='ppdf'){const rows=payRows(payV,paySel);if(rows.length)payPdfSave(pv(payV),rows,payD,payM,payR);else payNote='Tick at least one unpaid bill.'}
+ if(act==='pshare'){const v=pv(payV),rows=payRows(payV,paySel);if(!rows.length)payNote='Tick at least one unpaid bill.';else payShare(v,rows,payD,payM,payR,payMsg===null?payText(v,rows,payD,payM,payR):payMsg,()=>{mkPay(payV,rows,'share');draw('Payment recorded and bills marked as paid.')})}
+});
 document.addEventListener('change',e=>{if(e.target.dataset.f)return editLine(e.target);const i=e.target.id;if(i==='by'){by=e.target.value;return draw()}if(i==='rfile'&&e.target.files[0])return readBackup(e.target.files[0]);if(i==='addcat'&&e.target.value){const c=e.target.value;draft.push({name:'',cat:c,unit:catUnit(c),qty:0,rate:0});return draw()}if(['date','vendor','no','gst'].includes(i)){head[i]=e.target.value;if(i==='gst')draw();if(i==='vendor'){const v=vend(e.target.value);draft=draft.filter(l=>l.name||l.qty||l.rate);(v.cats||[]).forEach(c=>{if(!draft.some(l=>l.cat===c))draft.push({name:'',cat:c,unit:catUnit(c),qty:0,rate:0})});draw()}}if(i==='mode')mode=e.target.value;if(i==='month')month=e.target.value;if(i==='from')from=e.target.value;if(i==='to')to=e.target.value;if(i==='day')day=e.target.value;if(['mode','month','from','to','day'].includes(i))draw();if(i==='file'&&e.target.files[0])scan(e.target.files[0])});
 document.addEventListener('input',e=>{if(e.target.dataset.f)editLine(e.target);if(e.target.id==='no')head.no=e.target.value});
 document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.id==='sb')return;const{tab:t,act,del:d,edit:ed}=b.dataset;let msg='';if(b.dataset.vedit!==undefined){vedit=D.vendors[b.dataset.vedit].id;return draw()}
@@ -258,14 +342,15 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
  if(act==='eye'){$('sp').checked=!$('sp').checked;$('pw').type=$('sp').checked?'text':'password';return}
  if(act==='help')return $('msg').textContent='Ask your app administrator to check or reset your account.';
  if(act==='forgot'){const m=val('em');if(!m)return $('msg').textContent='Enter your email first, then tap Forgot password.';return api('users/request-password-reset','POST',{email:m}).then(()=>$('msg').textContent='If that account exists, a reset email is on its way.').catch(()=>$('msg').textContent='Couldn’t send the reset email. Ask your administrator.')}
- if(act==='logout'){who='';setToken('');D={items:[],vendors:[],bills:[],cats:[]};snap=new Map();reset();return login()}
+ if(act==='logout'){who='';setToken('');D={items:[],vendors:[],bills:[],cats:[],pays:[]};snap=new Map();reset();return login()}
  if(t){if(t!==tab){history.pushState({t},'');depth++}return show(t)}
  if(act==='back'){if(depth>0)history.back();else show('Dashboard');return}
  if(d){const[k,i]=d.split(':');if(k==='line')draft.splice(i,1);else if(armed!==d){armed=d;return draw()}else if(k==='all'){D=seed();reset()}else{const x=D[k][i];
    if(k==='vendors'&&(D.bills.some(b=>b.vendor===x.id)||head.vendor===x.id))msg='This vendor is used on a bill, so it can’t be deleted.';
    else if(k==='items'&&(D.bills.some(b=>b.lines.some(l=>l.item===x.id))||draft.some(l=>byName(l.name)===x)))msg='This item is used on a bill, so it can’t be deleted.';
    else if(k==='cats'&&(D.items.some(it=>it.cat===x.name)||D.vendors.some(v=>(v.cats||[]).includes(x.name))))msg='This category is in use by items or vendors, so it can’t be deleted.';
-   else D[k].splice(i,1)}armed='';save();return draw(msg)}
+   else if(k==='bills'&&x.pay)msg='This bill has a payment recorded. Delete that payment first.';
+   else{if(k==='pays')D.bills.forEach(b=>{if(b.pay===x.id)delete b.pay});D[k].splice(i,1)}}armed='';save();return draw(msg)}
  if(act==='bill'){draft=draft.filter(l=>l.name.trim()||l.qty>0||l.rate>0);if(!head.date||!head.vendor||!draft.length)return $('msg').textContent='Choose a date and vendor, and add at least one item.';
   if(draft.some(l=>!l.name.trim()||!(l.qty>0)||l.rate<0||!l.cat))return $('msg').textContent='Each line needs an item name, a category and a quantity above zero.';
   const lines=draft.map((l,n)=>{let x=byName(l.name);const own=l.nid&&item(l.nid);
@@ -276,7 +361,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
  if(act==='cancel')reset();
  if(act==='addv'){const id='v'+Date.now();D.vendors.push({id,name:newVendor,contact:'',terms:''});head.vendor=id;newVendor='';msg='Vendor added.'}
  if(act==='empty'){if(armed!=='empty'){armed='empty';return draw()}D.bills=[];reset();armed=''}
- if(act==='vendor'){if(!val('vn'))return $('msg').textContent='Enter the vendor name.';const cats=[...document.querySelectorAll('.chips input:checked')].map(x=>x.value),ev=D.vendors.find(v=>v.id===vedit),f={name:val('vn'),contact:val('vc'),terms:val('vt'),cats};if(ev)Object.assign(ev,f);else D.vendors.push({id:'v'+Date.now(),...f});msg=ev?'Vendor updated.':'Vendor added.';vedit=''}
+ if(act==='vendor'){if(!val('vn'))return $('msg').textContent='Enter the vendor name.';const cats=[...document.querySelectorAll('.chips input:checked')].map(x=>x.value),ev=D.vendors.find(v=>v.id===vedit),f={name:val('vn'),contact:val('vc'),phone:val('vp'),email:val('ve'),terms:val('vt'),cats};if(ev)Object.assign(ev,f);else D.vendors.push({id:'v'+Date.now(),...f});msg=ev?'Vendor updated.':'Vendor added.';vedit=''}
  if(act==='newcat'){const n=val('cn');if(!n)return $('msg').textContent='Enter the category name.';if(allCats().some(c=>c.toLowerCase()===n.toLowerCase()))return $('msg').textContent='That category already exists.';D.cats.push({id:'c'+Date.now(),name:n,unit:$('cu').value});msg='Category added.'}
  if(act==='vcancel')vedit=''
  if(act==='stock'){if(!val('sn'))return $('msg').textContent='Enter the item name.';const c=$('sc').value;D.items.push({id:'i'+Date.now(),name:val('sn'),cat:c,unit:val('su')});msg='Item added.'}
