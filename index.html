@@ -216,10 +216,22 @@ body:not(.auth)::before{background:radial-gradient(circle at 18% 22%,#fff 0 70px
 body:not(.auth)::after{background:radial-gradient(circle at 82% 18%,#c4c7cc 0 40px,transparent 150px),radial-gradient(circle at 15% 80%,#c4c7cc 0 60px,transparent 180px);animation:hover2 12s ease-in-out infinite alternate}
 @keyframes hover1{to{transform:translate(50px,60px) scale(1.08)}}
 @keyframes hover2{to{transform:translate(-60px,-50px) scale(1.12)}}
-/* dark text on the grey, light text stays inside the dark cards */
-body:not(.auth) main{--ink:#24160E;--mute:#55504C;color:var(--ink)}
-body:not(.auth) main :is(.box,.wrap,button,input,select){--ink:#FFF4E8;--mute:#D3BBA6}
-body:not(.auth) main :is(.box,.wrap){color:var(--ink)}
+/* everything grey; only the logo keeps its dark tile */
+body:not(.auth){--bg:#E4E5E7;--card:#EFF0F1;--field:#fff;--ink:#222426;--mute:#55585C;--line:#C9CCD0;--bad:#A3260C;color:var(--ink);color-scheme:light}
+html:has(body:not(.auth)){color-scheme:light}
+html body:not(.auth) aside{background:#E4E5E7!important}
+html body:not(.auth) aside .logo{background:#2F2D2E!important;border-radius:12px!important;padding:8px!important}
+body:not(.auth) aside nav button{color:var(--ink)}
+body:not(.auth) aside nav button:hover{background:#D3D5D8;color:var(--ink)}
+body:not(.auth) aside nav button.on{background:var(--hi);color:#fff}
+body:not(.auth) .sf{border-color:var(--line)}body:not(.auth) .who{color:var(--mute)}
+body:not(.auth) #tabs{background:#EFF0F1!important}
+body:not(.auth) #tabs button{color:#44474B!important}
+body:not(.auth) #tabs button.on{color:#fff!important}
+body:not(.auth) .dash .hero .msg,body:not(.auth) .dash .hero .bl{color:var(--mute)}
+body:not(.auth) .dash .hero .big{color:var(--ink)}
+body:not(.auth) .dash .bill,body:not(.auth) .cb i{border-color:var(--line)}
+body:not(.auth) .cb i{background:#D6D8DB}
 /* cards lift on mouse hover or finger press */
 body:not(.auth) main .box{transition:transform .25s,box-shadow .25s}
 @media(hover:hover){body:not(.auth) main .box:hover{transform:translateY(-4px);box-shadow:0 12px 26px #0004}}
