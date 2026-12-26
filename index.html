@@ -248,24 +248,24 @@ body:not(.auth) main .box:active{transform:translateY(-4px);box-shadow:0 12px 26
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const money=n=>'S$ '+n.toLocaleString('en-SG',{minimumFractionDigits:2,maximumFractionDigits:2});
-const CATS={'Grocery':['kg','Atta,Rice,Oil:L,Noodles,Flour,Sugar,Salt,Dal'],'Provision':['kg','Milk:L,Butter,Khoya,Cheese,Cream:L,Curd,Paneer'],'Beverage':['ctn','Coke,Sprite,Fanta,Soda,Mineral Water'],'Liquor':['btl','Whisky,Vodka,Gin,Rum,Brandy'],'Beer':['ctn','Beer Bottles,Beer Cans,Draught Beer:keg'],'Vegetables':['kg','Onion,Tomato,Potato,Carrot,Capsicum,Green Chilli'],'Mutton':['kg','Mutton,Lamb'],'Seafood':['kg','Fish,Prawn,Squid,Crab'],'Egg':['tray','Eggs,Egg White:L'],'Non-Veg':['kg','Whole Chicken,Boneless,Chicken Leg,Wings'],'Bakery':['pkt','Bread,Bun,Cake:pc,Pizza Base'],'Disposal':['pkt','Takeaway Boxes,Plastic Bags,Containers'],'Stationery':['pc','Paper:ream,Pen,Printer Ink'],'Chemical':['L','Detergent'],'Cutlery & Crockery':['pc','Plates,Glasses,Spoons'],'Fuel & Gas':['kg','Charcoal,Gas:cyl']};
+const CATS={'Ice':['pkt','Ice Cubes'],'Chicken':['kg','Chicken'],'Grocery':['kg','Atta,Rice,Oil:L,Noodles,Flour,Sugar,Salt,Dal'],'Provision':['kg','Milk:L,Butter,Khoya,Cheese,Cream:L,Curd,Paneer'],'Beverage':['ctn','Coke,Sprite,Fanta,Soda,Mineral Water'],'Liquor':['btl','Whisky,Vodka,Gin,Rum,Brandy'],'Beer':['ctn','Beer Bottles,Beer Cans,Draught Beer:keg'],'Vegetables':['kg','Onion,Tomato,Potato,Carrot,Capsicum,Green Chilli'],'Mutton':['kg','Mutton,Lamb'],'Seafood':['kg','Fish,Prawn,Squid,Crab'],'Egg':['tray','Eggs,Egg White:L'],'Non-Veg':['kg','Whole Chicken,Boneless,Chicken Leg,Wings'],'Bakery':['pkt','Bread,Bun,Cake:pc,Pizza Base'],'Disposal':['pkt','Takeaway Boxes,Plastic Bags,Containers'],'Stationery':['pc','Paper:ream,Pen,Printer Ink'],'Chemical':['L','Detergent'],'Cutlery & Crockery':['pc','Plates,Glasses,Spoons'],'Fuel & Gas':['kg','Charcoal,Gas:cyl']};
 function seed(){
  const items=[];for(const[c,[u,l]]of Object.entries(CATS))l.split(',').forEach(x=>{const[n,o]=x.split(':');items.push({id:'i'+items.length,name:n,cat:c,unit:o||u})});
  const vendors=['Sample Dry Goods','Sample Dairy','Sample Fresh Market','Sample Meat & Seafood'].map((n,i)=>({id:'v'+i,name:n,contact:'',terms:['30 days','7 days','Cash','7 days'][i]}));
  const id=n=>items.find(i=>i.name===n).id;
  const bill=(date,v,no,l)=>({date,vendor:'v'+v,no,gst:0,lines:l.map(([n,q,r])=>({item:id(n),qty:q,rate:r}))});
- return{items,vendors,bills:[bill('2026-12-15',0,'DG-101',[['Rice',25,2.4],['Dal',10,3.2]]),bill('2026-12-15',2,'FM-55',[['Onion',20,1.6],['Tomato',10,2.5]]),bill('2026-12-16',1,'DY-210',[['Milk',20,2.8],['Paneer',5,12]]),bill('2026-12-16',2,'FM-58',[['Onion',10,1.7],['Potato',15,1.5]]),bill('2026-12-16',3,'MS-77',[['Mutton',8,18],['Prawn',4,16]])]};
+ return{days:[],cats:[],items,vendors,bills:[bill('2026-12-15',0,'DG-101',[['Rice',25,2.4],['Dal',10,3.2]]),bill('2026-12-15',2,'FM-55',[['Onion',20,1.6],['Tomato',10,2.5]]),bill('2026-12-16',1,'DY-210',[['Milk',20,2.8],['Paneer',5,12]]),bill('2026-12-16',2,'FM-58',[['Onion',10,1.7],['Potato',15,1.5]]),bill('2026-12-16',3,'MS-77',[['Mutton',8,18],['Prawn',4,16]])]};
 }
 // Change NAS if your address or port changes. Never put passwords or keys in this file.
 const NAS='https://urbanroti.synology.me:8443';
-const API=(location.hostname.endsWith('.github.io')?NAS:'')+'/api/collections/';let D={items:[],vendors:[],bills:[],cats:[]},token='',snap=new Map(),queue=Promise.resolve();
+const API=(location.hostname.endsWith('.github.io')?NAS:'')+'/api/collections/';let D={items:[],vendors:[],bills:[],cats:[],days:[]},token='',snap=new Map(),queue=Promise.resolve();
 try{token=localStorage.getItem('pbtoken')||''}catch(e){}
 const setToken=t=>{token=t;try{localStorage.setItem('pbtoken',t)}catch(e){}};
 async function api(path,method='GET',body){
  const r=await fetch(API+path,{method,headers:{'Content-Type':'application/json',...(token&&{Authorization:token})},body:body&&JSON.stringify(body)});
  if(!r.ok)throw{status:r.status};return r.status===204?null:r.json();
 }
-const local=()=>new Map(['items','vendors','bills','cats'].flatMap(k=>D[k].map(x=>[k+':'+x.id,JSON.stringify(x)])));
+const local=()=>new Map(['items','vendors','bills','cats','days'].flatMap(k=>D[k].map(x=>[k+':'+x.id,JSON.stringify(x)])));
 async function push(){
  const now=local(),R='purchase_records/records';
  for(const[key,json]of now){const old=snap.get(key);if(old&&old.json===json)continue;
@@ -273,7 +273,7 @@ async function push(){
  for(const[key,old]of[...snap])if(!now.has(key)){try{await api(R+'/'+old.rid,'DELETE')}catch(e){if(e.status!==404)throw e}snap.delete(key)}
 }
 async function pull(){
- const d={items:[],vendors:[],bills:[],cats:[]},m=new Map();let page=1,pages=1;
+ const d={items:[],vendors:[],bills:[],cats:[],days:[]},m=new Map();let page=1,pages=1;
  do{const r=await api('purchase_records/records?perPage=500&sort=key&page='+page);pages=r.totalPages;
   r.items.forEach(x=>{const k=x.key.split(':')[0];d[k].push(x.data);m.set(x.key,{rid:x.id,json:JSON.stringify(x.data)})})}while(page++<pages);
  D=d;snap=m;
@@ -310,7 +310,7 @@ function editLine(el){const row=el.closest('[data-row]'),l=draft[row.dataset.row
  row.querySelector('.amt').textContent=money(l.qty*l.rate);$('bt').textContent='Bill total '+money(total({lines:draft,gst:+head.gst}))}
 const dl=(name,blob)=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)};
 const backup=tag=>dl(`urban-roti-purchases-${tag}-${today}.json`,new Blob([JSON.stringify({app:'ur-purchase',version:1,exported:new Date().toISOString(),data:D},null,1)],{type:'application/json'}));
-function readBackup(f){f.text().then(t=>{try{const j=JSON.parse(t),x=j.data||j;if(!['items','vendors','bills'].every(k=>Array.isArray(x[k])&&x[k].every(r=>r&&typeof r.id==='string'))||!x.bills.every(b=>b.date&&b.vendor&&Array.isArray(b.lines)))throw 0;pending={items:x.items,vendors:x.vendors,bills:x.bills,cats:Array.isArray(x.cats)?x.cats:[]};draw()}catch(e){pending=null;draw('That file isn’t a valid backup.')}})}
+function readBackup(f){f.text().then(t=>{try{const j=JSON.parse(t),x=j.data||j;if(!['items','vendors','bills'].every(k=>Array.isArray(x[k])&&x[k].every(r=>r&&typeof r.id==='string'))||!x.bills.every(b=>b.date&&b.vendor&&Array.isArray(b.lines)))throw 0;pending={items:x.items,vendors:x.vendors,bills:x.bills,cats:Array.isArray(x.cats)?x.cats:[],days:[]};draw()}catch(e){pending=null;draw('That file isn’t a valid backup.')}})}
 const q2=n=>+(+n).toFixed(2);
 function repData(){const bs=D.bills.filter(b=>mode==='month'?b.date.startsWith(month):b.date>=from&&b.date<=to).sort((a,b)=>a.date.localeCompare(b.date));
  const per=mode==='month'?new Date(month+'-01T00:00').toLocaleDateString('en-SG',{month:'long',year:'numeric'}):from+' to '+to;
@@ -334,7 +334,7 @@ function exportReport(a){const m=t=>$('msg').textContent=t,r=repData();
  const f=new File([d.output('blob')],fname(r,'pdf'),{type:'application/pdf'});
  if(navigator.canShare&&navigator.canShare({files:[f]}))navigator.share({files:[f],title:'Purchase report'}).catch(()=>{});else{d.save(fname(r,'pdf'));m('PDF downloaded. Attach it in WhatsApp.')}}
 const exportBar=()=>`<div class="row" style="margin-top:16px"><button data-act="xlsx">Excel</button><button data-act="pdf">PDF</button><button class="go" data-act="wa">WhatsApp summary</button><button data-act="wapdf">WhatsApp PDF</button></div>`;
-const allCats=()=>[...Object.keys(CATS),...D.cats.map(c=>c.name)];
+const allCats=()=>[...new Set([...Object.keys(CATS),...D.cats.map(c=>c.name)])];
 const catUnit=c=>CATS[c]?CATS[c][0]:(D.cats.find(x=>x.name===c)||{}).unit||'pc';
 let who='';
 const sfoot=()=>`<div class="sf"><div class="who">${esc(who)}</div><button data-act="logout"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg>Sign out</button></div>`;
@@ -382,7 +382,7 @@ ${draft.length?draft.map(lineCard).join(''):'<p>Add the items on this bill.</p>'
  allCats().forEach(c=>{const l=D.items.filter(i=>i.cat===c&&m[i.id]);if(!l.length)return;const s=l.reduce((s,i)=>s+m[i.id].a,0);g+=s;r+=`<tr class="g"><td>${esc(c)}</td><td></td><td></td><td class="n">${money(s)}</td></tr>`+l.map(i=>`<tr><td>${esc(i.name)}</td><td class="n">${+m[i.id].q.toFixed(3)} ${i.unit}</td><td class="n">${money(m[i.id].a/m[i.id].q)}</td><td class="n">${money(m[i.id].a)}</td></tr>`).join('')});
  if(r)r+=`<tr class="t"><td>Day total</td><td></td><td></td><td class="n">${money(g)}</td></tr>`;
  return`<div class="row">${field('Date','day','date',day)}</div>`+table(['Item','>Qty','>Avg rate','>Amount excl. GST'],r,'No purchases on this date.')},
-'Vendors'(){const e=D.vendors.find(v=>v.id===vedit)||{name:'',contact:'',terms:'',cats:[]};
+'Vendors'(){const e=D.vendors.find(v=>v.id===vedit)||{name:'',contact:'',terms:'',cats:[],days:[]};
 return`<div class="box"><div class="row">${field('Vendor name','vn','text',e.name)}${field('Contact','vc','text',e.contact)}${field('Payment terms','vt','text',e.terms)}</div><div class="msg" style="margin-bottom:6px">Categories this vendor supplies. They are filled in automatically on Purchase Entry.</div><div class="chips">${allCats().map(c=>`<label class="chip"><input type="checkbox" value="${esc(c)}"${(e.cats||[]).includes(c)?' checked':''}>${esc(c)}</label>`).join('')}</div><div class="row" style="margin:12px 0 0"><button class="go" data-act="vendor">${vedit?'Update vendor':'Add vendor'}</button>${vedit?'<button data-act="vcancel">Cancel</button>':''}</div></div><h2>Vendor master</h2>`+table(['Name','Categories','Contact',''],D.vendors.map((v,i)=>`<tr><td>${esc(v.name)}<div class="msg">${esc(v.terms||'')}</div></td><td>${esc((v.cats||[]).join(', ')||'Not set')}</td><td>${esc(v.contact)}</td><td style="white-space:nowrap"><button data-vedit="${i}">Edit</button> ${del('vendors',i)}</td></tr>`).join(''),'Add your first vendor.')},
 Backup(){return`<div class="two"><div class="box"><h2 style="margin-top:0">Backup</h2><p class="msg">Downloads every vendor, stock item and bill as one file. Keep copies somewhere safe, away from the NAS.</p><button class="go" data-act="backup">Download backup</button></div><div class="box"><h2 style="margin-top:0">Restore</h2><p class="msg">Replaces everything saved now with the contents of a backup file. A copy of the current data is downloaded first.</p><input type="file" id="rfile" accept=".json,application/json">${pending?`<p><strong>${pending.bills.length} bills, ${pending.vendors.length} vendors and ${pending.items.length} items</strong> will replace the current ${D.bills.length} bills, ${D.vendors.length} vendors and ${D.items.length} items.</p><button class="go" data-act="restore">Confirm restore</button> <button data-act="rcancel">Cancel</button>`:''}</div></div>`},
 'Stock'(){return`<div class="box row">${field('Item name','sn','text','')}<label>Category<select id="sc">${opts(allCats().map(c=>[esc(c),c]))}</select></label><label>Unit<select id="su">${opts(['kg','L','pc','pkt','btl','ctn','tray','keg','cyl','ream'].map(u=>[u,u]))}</select></label><button class="go" data-act="stock">Add item</button></div><h2>Categories</h2><div class="box"><div class="row">${field('New category','cn','text','')}<label>Default unit<select id="cu">${opts(UNITS.map(u=>[u,u]))}</select></label><button class="go" data-act="newcat">Add category</button></div>${D.cats.length?table(['Your categories','Default unit','Items',''],D.cats.map((c,i)=>`<tr><td>${esc(c.name)}</td><td>${c.unit}</td><td class="n">${D.items.filter(x=>x.cat===c.name).length}</td><td>${del('cats',i)}</td></tr>`).join(''),''):'<p class="msg" style="margin:0">Add your own categories here. The 16 standard ones are built in.</p>'}</div><h2>Stock master (${D.items.length} items)</h2>`+table(['Item','Category','Unit',''],D.items.map((s,i)=>[s,i]).sort((a,b)=>allCats().indexOf(a[0].cat)-allCats().indexOf(b[0].cat)).map(([s,i])=>`<tr><td>${esc(s.name)}</td><td>${esc(s.cat||'Not selected')}</td><td>${s.unit}</td><td>${del('items',i)}</td></tr>`).join(''),'Add your first item.')}
@@ -391,7 +391,7 @@ let depth=0;
 function show(t){tab=t;armed='';vedit='';$('nav').hidden=true;$('menu').setAttribute('aria-expanded',false);draw();if(!editing&&!draft.length)queue=queue.then(push).then(pull).then(()=>draw()).catch(fail)}
 addEventListener('popstate',e=>{depth=Math.max(0,depth-1);show((e.state&&e.state.t)||'Dashboard')});
 history.replaceState({t:'Dashboard'},'');
-function draw(msg=''){$('nav').innerHTML=['Dashboard','Entry','Vendor summary','Item summary','Vendors','Stock','Total purchases','Backup','Bill import'].map(t=>`<button data-tab="${t}" class="${t===tab?'on':''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">${I[t]||'<path d="M12 15V3M7 8l5-5 5 5M4 17v4h16v-4"/>'}</svg>${NAME[t]||t[0].toUpperCase()+t.slice(1)}</button>`).join('')+sfoot();$('hact').innerHTML=tab==='Dashboard'?'<button class="go" data-tab="Entry">+ New Purchase</button>':'';$('back').style.display=tab==='Dashboard'?'none':'grid';$('view').innerHTML=V[tab]();$('cur').textContent=NAME[tab]||tab[0].toUpperCase()+tab.slice(1);$('msg').textContent=msg}
+function draw(msg=''){$('nav').innerHTML=['Dashboard','Daily entry','P&L report','Entry','Vendor summary','Item summary','Vendors','Stock','Total purchases','Backup','Bill import'].map(t=>`<button data-tab="${t}" class="${t===tab?'on':''}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">${I[t]||'<path d="M12 15V3M7 8l5-5 5 5M4 17v4h16v-4"/>'}</svg>${NAME[t]||t[0].toUpperCase()+t.slice(1)}</button>`).join('')+sfoot();$('hact').innerHTML=tab==='Dashboard'?'<button class="go" data-tab="Entry">+ New Purchase</button>':'';$('back').style.display=tab==='Dashboard'?'none':'grid';$('view').innerHTML=V[tab]();$('cur').textContent=NAME[tab]||tab[0].toUpperCase()+tab.slice(1);$('msg').textContent=msg}
 const val=i=>$(i).value.trim();
 document.addEventListener('change',e=>{if(e.target.dataset.f)return editLine(e.target);const i=e.target.id;if(i==='by'){by=e.target.value;return draw()}if(i==='rfile'&&e.target.files[0])return readBackup(e.target.files[0]);if(i==='addcat'&&e.target.value){const c=e.target.value;draft.push({name:'',cat:c,unit:catUnit(c),qty:0,rate:0});return draw()}if(['date','vendor','no','gst'].includes(i)){head[i]=e.target.value;if(i==='gst')draw();if(i==='vendor'){const v=vend(e.target.value);draft=draft.filter(l=>l.name||l.qty||l.rate);(v.cats||[]).forEach(c=>{if(!draft.some(l=>l.cat===c))draft.push({name:'',cat:c,unit:catUnit(c),qty:0,rate:0})});draw()}}if(i==='mode')mode=e.target.value;if(i==='month')month=e.target.value;if(i==='from')from=e.target.value;if(i==='to')to=e.target.value;if(i==='day')day=e.target.value;if(['mode','month','from','to','day'].includes(i))draw();if(i==='file'&&e.target.files[0])scan(e.target.files[0])});
 document.addEventListener('input',e=>{if(e.target.dataset.f)editLine(e.target);if(e.target.id==='no')head.no=e.target.value});
@@ -400,12 +400,12 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
  if(b.id==='menu'){const n=$('nav');n.hidden=!n.hidden;b.setAttribute('aria-expanded',!n.hidden);return}
   if(act==='backup'){backup('backup');return $('msg').textContent='Backup downloaded.'}
  if(act==='rcancel'){pending=null;return draw()}
- if(act==='restore'&&pending){backup('before-restore');D=pending;pending=null;reset();save();return draw('Restored. A copy of the previous data was downloaded first.')}
+ if(act==='restore'&&pending){backup('before-restore');D={...pending,days:pending.days||D.days};pending=null;reset();save();return draw('Restored. A copy of the previous data was downloaded first.')}
  if(['xlsx','pdf','wa','wapdf'].includes(act))return exportReport(act)
  if(act==='eye'){$('sp').checked=!$('sp').checked;$('pw').type=$('sp').checked?'text':'password';return}
  if(act==='help')return $('msg').textContent='Ask your app administrator to check or reset your account.';
  if(act==='forgot'){const m=val('em');if(!m)return $('msg').textContent='Enter your email first, then tap Forgot password.';return api('users/request-password-reset','POST',{email:m}).then(()=>$('msg').textContent='If that account exists, a reset email is on its way.').catch(()=>$('msg').textContent='Couldn’t send the reset email. Ask your administrator.')}
- if(act==='logout'){who='';setToken('');D={items:[],vendors:[],bills:[],cats:[]};snap=new Map();reset();return login()}
+ if(act==='logout'){who='';setToken('');D={items:[],vendors:[],bills:[],cats:[],days:[]};snap=new Map();reset();return login()}
  if(t){if(t!==tab){history.pushState({t},'');depth++}return show(t)}
  if(act==='back'){if(depth>0)history.back();else show('Dashboard');return}
  if(d){const[k,i]=d.split(':');if(k==='line')draft.splice(i,1);else if(armed!==d){armed=d;return draw()}else if(k==='all'){D=seed();reset()}else{const x=D[k][i];
@@ -432,6 +432,55 @@ document.addEventListener('change',e=>{if(e.target.id==='sp')$('pw').type=e.targ
 document.addEventListener('submit',e=>{e.preventDefault();const b=$('sb');b.disabled=true;b.textContent='Signing in…';$('msg').textContent='';
  api('users/auth-with-password','POST',{identity:val('em'),password:$('pw').value}).then(r=>{setToken(r.token);return start()}).catch(e=>{b.disabled=false;b.innerHTML='Log in';$('msg').textContent=e.status?'Wrong email or password.':'Can’t reach the server.'})});
 if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+/* ---- Profit & Loss ---- */
+const SALES=['Cash Sale','Visa Sale','MasterCard Sale','AMEX Sale','NETS Sale','UnionPay Sale','PayNow Sale','Online Sale','Foodpanda Sale','Foodpanda Home Delivery Sale','Grab Sale'];
+const PCATS=['Grocery','Vegetables','Disposal','Chemical','Fuel & Gas','Ice','Mutton','Chicken','Egg','Non-Veg','Seafood','Beverages','Other Purchases'];
+const EXP={'Transportation Expenses':['General Transport Expenses','Catering Transport Expenses','Staff Transport Expenses','Delivery Transport Expenses'],
+'Staff Expenses':['Staff Wages','Casual Staff Wages','Overtime','Other Staff Expenses'],
+'Other Operating Expenses':['Rental','Electricity','Water','Gas','Internet & Phone','Maintenance & Repairs','Cleaning Expenses','Other Expenses']};
+const pcat=it=>it.cat==='Chicken'||(it.cat==='Non-Veg'&&/chicken/i.test(it.name))?'Chicken':['Beverage','Liquor','Beer'].includes(it.cat)?'Beverages':PCATS.includes(it.cat)?it.cat:'Other Purchases';
+const add=a=>a.reduce((s,x)=>s+x,0),cents=n=>Math.round(n*100)/100;
+function pl(a,b){const inR=d=>d>=a&&d<=b,days=D.days.filter(x=>inR(x.id)),bills=D.bills.filter(x=>inR(x.date));
+ const val=n=>cents(add(days.map(d=>d.v[n]||0))),pm={};
+ bills.forEach(x=>x.lines.forEach(l=>{const c=pcat(item(l.item));pm[c]=(pm[c]||0)+l.qty*l.rate*(1+x.gst/100)}));
+ const sec=(t,names,f)=>{const rows=names.map(n=>[n,cents(f(n))]);return{t,rows,sum:cents(add(rows.map(r=>r[1])))}};
+ const S=[sec('Sales / Income',SALES,val),sec('Cash/Credit Purchases',PCATS,n=>pm[n]||0),...Object.entries(EXP).map(([t,n])=>sec(t,n,val))];
+ const [s,p,t,st,o]=S.map(x=>x.sum),cost=cents(p+t+st+o);
+ return{S,sales:s,cost,net:cents(s-cost),sum:[['Total Sales / Income',s],['Total Cash Purchases',p],['Gross Profit',cents(s-p)],['Total Transportation Expenses',t],['Total Staff Expenses',st],['Total Other Operating Expenses',o],['Total Cash Purchase & Expenses',cost],['Net Profit / Loss',cents(s-cost)]]}}
+let pm='mtd',pd=today,pf=today.slice(0,8)+'01',pt=today,pmo=today.slice(0,7),ent={date:today,v:{}};
+const range=()=>pm==='day'?[pd,pd]:pm==='range'?[pf,pt]:pm==='month'?[pmo+'-01',pmo+'-31']:[today.slice(0,8)+'01',today];
+const label=()=>{const[a,b]=range();return pm==='day'?a:pm==='month'?pmo:a+' to '+b};
+const byDay=(a,b)=>[...new Set([...D.days.map(x=>x.id),...D.bills.map(x=>x.date)])].filter(d=>d>=a&&d<=b).sort().map(d=>{const r=pl(d,d);return[d,r.sales,r.cost,r.net]});
+const amt=n=>`<td class="n"${n<0?' style="color:var(--bad)"':''}>${money(n)}</td>`;
+const dayTable=r=>table(['Date','>Sales','>Cost','>Profit / loss'],r.map(x=>`<tr><td>${x[0]}</td>${x.slice(1).map(amt).join('')}</tr>`).join(''),'No sales, expenses or bills in this period.');
+const lines=(rows,total,v)=>table(['Item','>Amount'],rows.map(([n,x])=>`<tr><td>${n}</td>${amt(x)}</tr>`).join('')+(total?`<tr class="t"><td>${total}</td>${amt(v)}</tr>`:''));
+const big=(l,n)=>`<div class="box"><div class="msg">${l}</div><div style="font-size:26px;font-weight:700${n<0?';color:var(--bad)':''}">${money(n)}</div></div>`;
+const cards=r=>`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px">${big('Sales',r.sales)+big('Total cost',r.cost)+big(r.net<0?'Net loss':'Net profit',r.net)}</div>`;
+V.Dashboard=()=>{const a=today.slice(0,8)+'01',m=pl(a,today),t=pl(today,today),miss=byDay(a,today).filter(x=>!x[1]).length;
+ return`<h2>Month to date</h2>${cards(m)}${miss?`<p class="msg">${miss} day(s) have costs but no sales entered.</p>`:''}<h2>Today</h2>${cards(t)}
+ <p><button class="go" data-tab="Daily entry">Enter sales and expenses</button></p><h2>Last 7 days</h2>${dayTable(byDay(ago(6),today))}
+ <h2>Cost this month</h2>${lines(m.S.slice(1).map(s=>[s.t,s.sum]),'Total cost',m.cost)}`};
+V['Daily entry']=()=>{const old=(D.days.find(x=>x.id===ent.date)||{v:{}}).v,groups=[['Sales / Income',SALES],...Object.entries(EXP)];
+ return`<div class="row">${field('Date','ed','date',ent.date)}</div>${groups.map(([t,n])=>`<div class="box"><h2 style="margin-top:0">${t}</h2><div class="row">${n.map(k=>`<label>${k}<input type="number" min="0" step="0.01" inputmode="decimal" data-amt="${k}" value="${ent.v[k]??old[k]??''}"></label>`).join('')}</div></div>`).join('')}<p class="msg">Purchases come from your bills automatically.</p><button class="go" data-pl="save">Save day</button>`};
+V['P&L report']=()=>{const[a,b]=range(),r=pl(a,b);
+ return`<div class="row"><label>Report<select id="pm">${opts([['day','Daily'],['range','Date-wise'],['month','Monthly'],['mtd','Month to date']],pm)}</select></label>${pm==='day'?field('Date','pd','date',pd):pm==='range'?field('From','pf','date',pf)+field('To','pt','date',pt):pm==='month'?field('Month','pmo','month',pmo):''}</div>${cards(r)}
+ <p><button class="go" data-pl="xlsx">Excel</button> <button class="go" data-pl="pdf">PDF</button> <button class="go" data-pl="wa">WhatsApp</button></p>
+ ${r.S.map(s=>`<h2>${s.t}</h2>${lines(s.rows,'Total',s.sum)}`).join('')}<h2>Summary</h2>${lines(r.sum)}${pm!=='day'?'<h2>Day by day</h2>'+dayTable(byDay(a,b)):''}`};
+function plExport(k){const[a,b]=range(),r=pl(a,b),name='urban-roti-pl-'+label().replace(/\W+/g,'-');
+ if(k==='wa'){const txt=[`*Urban Roti - P&L*`,label(),...r.S.flatMap(s=>['',`*${s.t}: ${money(s.sum)}*`,...s.rows.filter(x=>x[1]).map(x=>x[0]+': '+money(x[1]))]),'','*Summary*',...r.sum.map(x=>x[0]+': '+money(x[1]))].join('\n');return window.open('https://wa.me/?text='+encodeURIComponent(txt))}
+ if(k==='xlsx'?!window.XLSX:!window.jspdf)return $('msg').textContent='Export tool is still loading. Check the internet connection and try again.';
+ const body=[...r.S.flatMap(s=>[[s.t,''],...s.rows,['Total '+s.t,s.sum]]),['Summary',''],...r.sum],daily=byDay(a,b);
+ if(k==='xlsx'){const wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet([['Urban Roti - Profit & Loss'],[label()],['Item','Amount (S$)'],...body]);ws['!cols']=[{wch:36},{wch:16}];XLSX.utils.book_append_sheet(wb,ws,'P&L');
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['Date','Sales','Cost','Profit / Loss'],...daily]),'Day by day');return XLSX.writeFile(wb,name+'.xlsx')}
+ const d=new jspdf.jsPDF();d.setFontSize(16);d.text('Urban Roti - Profit & Loss',14,16);d.setFontSize(10);d.text(label(),14,23);
+ d.autoTable({startY:28,head:[['Item','Amount']],body:body.map(([n,x])=>[n,x===''?'':money(x)]),columnStyles:{1:{halign:'right'}}});
+ if(pm!=='day')d.autoTable({head:[['Date','Sales','Cost','Profit / Loss']],body:daily.map(x=>[x[0],...x.slice(1).map(money)])});d.save(name+'.pdf')}
+document.addEventListener('input',e=>{const k=e.target.dataset.amt;if(k)ent.v[k]=e.target.value});
+document.addEventListener('change',e=>{const{id,value:v}=e.target;if(!v||!['ed','pm','pd','pf','pt','pmo'].includes(id))return;
+ if(id==='ed')ent={date:v,v:{}};if(id==='pm')pm=v;if(id==='pd')pd=v;if(id==='pf')pf=v;if(id==='pt')pt=v;if(id==='pmo')pmo=v;draw()});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-pl]');if(!b)return;e.stopPropagation();if(b.dataset.pl!=='save')return plExport(b.dataset.pl);
+ let x=D.days.find(d=>d.id===ent.date);const v={...(x&&x.v)};for(const[k,n]of Object.entries(ent.v)){if(+n<0)return $('msg').textContent='Amounts can’t be negative.';v[k]=+n}
+ if(x)x.v=v;else D.days.push({id:ent.date,v});ent.v={};save();draw('Saved '+ent.date+'.')},true);
 start();
 </script>
 <div id="vs" aria-hidden="true" hidden><i></i></div>
@@ -444,7 +493,7 @@ addEventListener('scroll',u,{passive:true});addEventListener('resize',u);new Res
 </script>
 <script>
 (()=>{const bar=document.createElement('nav');bar.id='tabs';bar.setAttribute('aria-label','Main');
-bar.innerHTML=[['Dashboard','Home'],['Entry','New bill'],['Total purchases','Reports'],['','More']].map(([t,l])=>`<button type="button" data-go="${t}">${l}</button>`).join('');
+bar.innerHTML=[['Dashboard','Home'],['Entry','New bill'],['Daily entry','Sales'],['P&L report','P&L'],['','More']].map(([t,l])=>`<button type="button" data-go="${t}">${l}</button>`).join('');
 document.body.append(bar);
 const nav=document.getElementById('nav'),menu=document.getElementById('menu');
 const sync=()=>{const open=!nav.hidden&&!document.body.classList.contains('auth');document.body.classList.toggle('more',open);
