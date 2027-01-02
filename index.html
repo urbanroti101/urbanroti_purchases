@@ -135,7 +135,7 @@ function seed(){
  return{items,vendors,bills:[bill('2026-12-15',0,'DG-101',[['Rice',25,2.4],['Dal',10,3.2]]),bill('2026-12-15',2,'FM-55',[['Onion',20,1.6],['Tomato',10,2.5]]),bill('2026-12-16',1,'DY-210',[['Milk',20,2.8],['Paneer',5,12]]),bill('2026-12-16',2,'FM-58',[['Onion',10,1.7],['Potato',15,1.5]]),bill('2026-12-16',3,'MS-77',[['Mutton',8,18],['Prawn',4,16]])]};
 }
 // Change NAS if your address or port changes. Never put passwords or keys in this file.
-const NAS='https://urbanroti.synology.me:8443';
+const NAS='https://kpursg.synology.me:8443';
 const API=(location.hostname.endsWith('.github.io')?NAS:'')+'/api/collections/';let D={items:[],vendors:[],bills:[],cats:[]},token='',snap=new Map(),queue=Promise.resolve();
 try{token=localStorage.getItem('pbtoken')||''}catch(e){}
 const setToken=t=>{token=t;try{localStorage.setItem('pbtoken',t)}catch(e){}};
